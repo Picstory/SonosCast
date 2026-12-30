@@ -56,7 +56,7 @@ Options:
 2. Or install from a computer with ADB, which Advanced Protection allows:
 
    ```bash
-   adb install sonoscast-1.1-ko.apk
+   adb install sonoscast-1.2.apk
    ```
 
 ## If the sound keeps dropping
@@ -78,6 +78,9 @@ Options:
 - 48 kHz capture (matches the Android mixer rate, avoids resampling)
 - Stability: 100 ms chunks, larger socket/queue buffers, 1-second
   pre-buffer, faster watchdog that restarts dead connections
+- Microphone-type foreground service (in addition to mediaProjection), so
+  capture does not go silent when the recents screen, notification shade, or
+  another app comes to the front (fixed in 1.2)
 
 ## Build it yourself
 
@@ -89,7 +92,7 @@ For a signed release build, provide your keystore through environment
 variables:
 
 ```bash
-export SIGNING_STORE_FILE=/path/to/keystore
+export SIGNING_KEYSTORE=/path/to/keystore
 export SIGNING_STORE_PASSWORD=...
 export SIGNING_KEY_ALIAS=...
 export SIGNING_KEY_PASSWORD=...
