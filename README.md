@@ -34,7 +34,7 @@ opening the app.
 
 ## Good to know
 
-- There is about 1 second of delay, so this is great for music but not for
+- There is about 1-2 seconds of delay, so this is great for music but not for
   lip-syncing video.
 - Some apps block audio capture. If so, nothing will play on the speaker.
 - While casting, the phone speaker is muted automatically and restored when

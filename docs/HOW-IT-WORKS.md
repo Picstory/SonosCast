@@ -1,13 +1,13 @@
-# How SpeakerCast works
+# How SonosCast works
 
-SpeakerCast captures what other apps play, serves it from a tiny web server on the phone, and asks the speaker over UPnP to play that stream.
+SonosCast (a fork of SpeakerCast) captures what other apps play, serves it from a tiny web server on the phone, and asks the speaker over UPnP to play that stream.
 
 ```
 Other apps' audio ──► AudioPlaybackCapture (needs MediaProjection = the "screen sharing" consent)
-                  ──► 44.1 kHz / 16-bit stereo PCM
-                  ──► HTTP server on the phone:  http://<phone-ip>:<port>/stream.wav
-Speaker  ◄── UPnP AVTransport: SetAVTransportURI + Play (SOAP) ── SpeakerCast
-Speaker  ──► HTTP GET /stream.wav   (endless WAV stream)
+                  ──► 48 kHz / 16-bit stereo PCM
+                  ──► HTTP server on the phone:  http://<phone-ip>:<port>/stream.wav?token=<session-token>
+Speaker  ◄── UPnP AVTransport: SetAVTransportURI + Play (SOAP) ── SonosCast
+Speaker  ──► HTTP GET /stream.wav?token=…   (endless WAV stream, token required)
 ```
 
 ## Building blocks
@@ -18,13 +18,13 @@ Speaker  ──► HTTP GET /stream.wav   (endless WAV stream)
 | Control | Plain SOAP calls: `SetAVTransportURI`, `Play`, `Stop`, `GetTransportInfo`, `GetMediaInfo`, `Get/SetVolume`. No UPnP library. | [`upnp/UpnpControl.kt`](../app/src/main/java/at/seisi/simpleaudiostream/upnp/UpnpControl.kt) |
 | Capture | `AudioRecord` with `AudioPlaybackCaptureConfiguration` (media, game and unknown usages) | [`audio/CaptureEngine.kt`](../app/src/main/java/at/seisi/simpleaudiostream/audio/CaptureEngine.kt) |
 | Stream | Raw-socket HTTP server serving an endless WAV (sizes set to `0xFFFFFFFF`) | [`stream/StreamServer.kt`](../app/src/main/java/at/seisi/simpleaudiostream/stream/StreamServer.kt) |
-| Session | Foreground service (`mediaProjection`) with wake and Wi-Fi locks, auto-reconnect watchdog, volume keys | [`CastService.kt`](../app/src/main/java/at/seisi/simpleaudiostream/CastService.kt) |
+| Session | Foreground service (`mediaProjection|microphone`, so capture does not go silent on app switch) with wake and Wi-Fi locks, auto-reconnect watchdog, volume keys | [`CastService.kt`](../app/src/main/java/at/seisi/simpleaudiostream/CastService.kt) |
 | One-tap start | Quick Settings tile, then a transparent activity that shows the consent prompt | [`CastTileService.kt`](../app/src/main/java/at/seisi/simpleaudiostream/CastTileService.kt), [`ConsentActivity.kt`](../app/src/main/java/at/seisi/simpleaudiostream/ConsentActivity.kt) |
 
 ## Details worth knowing
 
-- **Capture ignores the phone's volume.** The audio is captured before the phone's volume is applied. SpeakerCast therefore sets the phone's media volume to 0 when casting starts and restores it afterwards. The speaker still gets full-level audio.
-- **Volume keys.** A remote-playback `MediaSession` routes the volume keys to the speaker. Android gives the keys to the most recently started media session, so SpeakerCast re-asserts its session every few seconds. While a media app is open on screen, that app handles the keys itself.
+- **Capture ignores the phone's volume.** The audio is captured before the phone's volume is applied. SonosCast therefore sets the phone's media volume to 0 when casting starts and restores it afterwards. The speaker still gets full-level audio.
+- **Volume keys.** A remote-playback `MediaSession` routes the volume keys to the speaker. Android gives the keys to an app that is actually playing audio, so SonosCast also plays a silent looping `AudioTrack` (capture-excluded, volume 0); that keeps the keys routed to the speaker even while another app is in front (fixed in 1.7).
 - **Silence keeps the stream alive.** When nothing is playing, silence is sent, but only up to real time. That way the padding never builds up extra delay.
 - **Auto-reconnect.** Every 10 s the app checks the speaker's state. If the state is `STOPPED`, the stream is restarted with a fresh URL. If the speaker has switched to another source, the session ends without stopping the speaker.
 
