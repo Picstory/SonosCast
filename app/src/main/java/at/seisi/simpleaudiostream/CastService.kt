@@ -10,7 +10,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
@@ -19,6 +22,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat.Callback as MediaSessionCallback
 import android.support.v4.media.session.PlaybackStateCompat
 import at.seisi.simpleaudiostream.log.AppLog
 import android.widget.Toast
@@ -66,6 +71,7 @@ class CastService : Service() {
     @Volatile private var control: UpnpControl? = null
     private var mediaSession: MediaSessionCompat? = null
     private var volumeProvider: VolumeProviderCompat? = null
+    private var silentTrack: AudioTrack? = null
     private val volumeTarget = MutableStateFlow<Int?>(null)
     private var wakeLock: PowerManager.WakeLock? = null
     private val wifiLocks = mutableListOf<WifiManager.WifiLock>()
@@ -81,6 +87,11 @@ class CastService : Service() {
     private val reclaimVolumeKeys = object : Runnable {
         override fun run() {
             mediaSession?.let {
+                // Toggle active + state so the system re-ranks our session
+                // above the foreground app's (e.g. Brave/YouTube Music),
+                // which otherwise keeps the volume keys for itself.
+                it.isActive = false
+                it.isActive = true
                 it.setPlaybackState(playbackState(PlaybackStateCompat.STATE_PAUSED))
                 it.setPlaybackState(playbackState(PlaybackStateCompat.STATE_PLAYING))
             }
@@ -268,6 +279,7 @@ class CastService : Service() {
         updateNotification(getString(R.string.notification_casting, speaker))
         CastState.volume.value = volume
         if (volume != null) {
+            startSilentTrack()
             setupMediaSession(volume)
             mainHandler.postDelayed(reclaimVolumeKeys, RECLAIM_VOLUME_KEYS_MS)
         }
@@ -282,7 +294,11 @@ class CastService : Service() {
 
     private fun playbackState(state: Int): PlaybackStateCompat =
         PlaybackStateCompat.Builder()
-            .setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
+            .setActions(
+                PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE,
+            )
+            .setState(state, 0, 1f)
             .build()
 
     /** A remote-playback media session routes the phone's volume keys to the speaker. */
@@ -294,10 +310,56 @@ class CastService : Service() {
             }
         }
         volumeProvider = provider
-        mediaSession = MediaSessionCompat(this, "SpeakerCast").apply {
+        mediaSession = MediaSessionCompat(this, "SonosCast").apply {
+            setCallback(object : MediaSessionCallback() {})
+            setFlags(
+                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS,
+            )
+            setMetadata(
+                MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, speaker)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "SonosCast")
+                    .build(),
+            )
             setPlaybackToRemote(provider)
             setPlaybackState(playbackState(PlaybackStateCompat.STATE_PLAYING))
             isActive = true
+        }
+    }
+
+    /**
+     * A silent looping AudioTrack makes this app an active audio player, so
+     * Android routes hardware volume keys to our remote media session even
+     * while another app (Brave) is in the foreground. Without actual audio
+     * output the session loses the keys to the foreground app.
+     */
+    private fun startSilentTrack() {
+        if (silentTrack != null) return
+        runCatching {
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(48000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(48000 * 4)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(ByteArray(48000 * 4), 0, 48000 * 4)
+            track.setLoopPoints(0, 48000, -1)
+            track.setVolume(0f)
+            track.play()
+            silentTrack = track
         }
     }
 
@@ -331,6 +393,8 @@ class CastService : Service() {
         }
         projection = null
         mainHandler.removeCallbacks(reclaimVolumeKeys)
+        silentTrack?.let { runCatching { it.stop() }; it.release() }
+        silentTrack = null
         mediaSession?.release()
         mediaSession = null
         volumeProvider = null
@@ -439,7 +503,7 @@ class CastService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val VOLUME_STEP = 2
         private const val WATCHDOG_INTERVAL_MS = 5_000L
-        private const val RECLAIM_VOLUME_KEYS_MS = 3_000L
+        private const val RECLAIM_VOLUME_KEYS_MS = 1_000L
 
 
         private const val ACTION_START = "at.seisi.simpleaudiostream.START"
