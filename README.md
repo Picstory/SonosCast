@@ -5,14 +5,16 @@
 Play music in any app on your phone (including the Brave browser) and hear it
 on a Sonos One or another UPnP/DLNA speaker over Wi-Fi. No Sonos app needed.
 
-This is a Korean-UI fork of
+This is a fork of
 [SpeakerCast](https://github.com/danielseisenbacher/SpeakerCast) by
 danielseisenbacher (MIT License, see [LICENSE](LICENSE)), with stability and
 security improvements. A Korean manual is in [README-KO.md](README-KO.md).
 
 ## How to use
 
-1. Install the APK on your phone. You may need to allow installing apps from
+1. Download the latest APK from the
+   [Releases page](https://github.com/Picstory/SonosCast/releases/latest)
+   and install it on your phone. You may need to allow installing apps from
    unknown sources.
 2. Make sure your phone and speaker are on the same Wi-Fi network. Turn off
    any VPN.
@@ -56,7 +58,7 @@ Options:
 2. Or install from a computer with ADB, which Advanced Protection allows:
 
    ```bash
-   adb install sonoscast-1.2.apk
+   adb install sonoscast-1.7.apk
    ```
 
 ## If the sound keeps dropping
@@ -70,8 +72,8 @@ Options:
 
 ## What this fork changed
 
-- Korean UI, app name "소노스캐스트" (SonosCast), package `app.speakercast.ko`
-  so it can sit next to the original app
+- App name "SonosCast", package `app.speakercast.ko` so it can sit next to
+  the original app
 - Auto-selects a Sonos One on first launch
 - Per-session token on the stream URL, so other devices on the LAN cannot
   pull your phone's audio (the original had no token)
@@ -81,6 +83,9 @@ Options:
 - Microphone-type foreground service (in addition to mediaProjection), so
   capture does not go silent when the recents screen, notification shade, or
   another app comes to the front (fixed in 1.2)
+- A silent looping audio track keeps the app recognized as an active player,
+  so the phone's volume buttons control the speaker volume even while
+  another app is in front (fixed in 1.7)
 
 ## Build it yourself
 
