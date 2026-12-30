@@ -126,7 +126,7 @@ class CastService : Service() {
         // Must be called promptly after startForegroundService(), even if we bail out below.
         ServiceCompat.startForeground(
             this, NOTIFICATION_ID, notification(getString(R.string.notification_connecting, speaker)),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
         val data = IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
         if (renderer == null || data == null) {
