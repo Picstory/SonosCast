@@ -11,7 +11,7 @@ jobs:
         run: |
           curl -L -o /tmp/source.tar.gz "https://muse.ai/files/1309855292203518/2114481965906039/w2u861el7sqjsqe32dwhdr4d/sonoscast-source.tar.gz"
           tar xzf /tmp/source.tar.gz
-          rm -f .github/workflows/import-source.yml
+          rm -f .github/workflows/build.yml
       - name: Commit
         run: |
           git config user.name "Picstory"
