@@ -127,9 +127,6 @@ class StreamServer(private val token: String) {
                         sent += chunk.size
                         continue
                     }
-                    // Nothing captured: keep the stream alive with silence, otherwise the speaker treats
-                    // the stall as end of stream. Only fill up to real time, so the padding never turns
-                    // into extra latency once audio resumes.
                     val due = silenceDue(System.nanoTime() - start, sent)
                     if (due > 0) {
                         out.write(ByteArray(due))
@@ -158,8 +155,21 @@ class StreamServer(private val token: String) {
         private const val SILENCE_AFTER_MS = 200L
         private const val PREBUFFER_MS = 1000
         private const val SEND_BUFFER_BYTES = 256 * 1024
+        private const val HOLD_MAX_MS = 5000
+        private const val SILENCE_PEAK = 64 // ~-54 dBFS
 
         /** Bytes of silence needed to bring the stream back up to real time (frame-aligned, never negative). */
+        /** True when every sample in the chunk is below the silence threshold. */
+        fun isSilent(chunk: ByteArray): Boolean {
+            var i = 0
+            while (i + 1 < chunk.size) {
+                val sample = (chunk[i].toInt() and 0xFF) or (chunk[i + 1].toInt() shl 8)
+                if (sample > SILENCE_PEAK || sample < -SILENCE_PEAK) return false
+                i += 2
+            }
+            return true
+        }
+
         fun silenceDue(elapsedNanos: Long, sentBytes: Long): Int {
             val expected = elapsedNanos * WavFormat.BYTES_PER_SECOND / 1_000_000_000L
             val due = expected - sentBytes
