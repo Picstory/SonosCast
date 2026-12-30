@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">소노스캐스트</string>
+    <string name="tile_label">소노스캐스트</string>
+    <string name="tile_idle">눌러서 송출</string>
+    <string name="tile_connecting">연결 중…</string>
+    <string name="tile_casting">송출 중</string>
+    <string name="tile_no_speaker">스피커 선택</string>
+
+    <string name="channel_name">송출</string>
+    <string name="notification_connecting">%1$s에 연결 중…</string>
+    <string name="notification_casting">%1$s로 송출 중</string>
+    <string name="notification_reconnecting">%1$s에 다시 연결 중…</string>
+    <string name="action_stop">중지</string>
+    <string name="action_volume_down">볼륨 −</string>
+    <string name="action_volume_up">볼륨 +</string>
+
+    <string name="no_speaker">선택된 스피커 없음</string>
+    <string name="hint_pick_speaker">아래에서 스피커를 선택하세요</string>
+    <string name="hint_tap_to_cast">Brave에서 음악을 재생한 뒤 큰 버튼을 누르세요</string>
+    <string name="status_connecting">연결 중… (최대 10초쯤 걸릴 수 있어요)</string>
+    <string name="status_casting">송출 중 · 누르면 중지</string>
+    <string name="button_cast">송출 시작</string>
+    <string name="button_stop">송출 중지</string>
+    <string name="speakers">스피커</string>
+    <string name="refresh">새로고침</string>
+    <string name="no_speakers">스피커를 찾지 못했어요. 폰과 소노스가 같은 Wi-Fi인지 확인하세요.</string>
+    <string name="more">더보기</string>
+    <string name="battery_hint">끊기지 않게 백그라운드 실행을 허용해 주세요.</string>
+    <string name="allow">허용</string>
+
+    <string name="share_log">로그 공유</string>
+    <string name="log_subject">소노스캐스트 로그</string>
+
+    <string name="error_permission">오디오 캡처 권한이 필요합니다</string>
+    <string name="error_not_found">네트워크에서 %1$s을(를) 찾지 못했어요</string>
+    <string name="error_projection">화면/오디오 캡처가 허용되지 않았어요</string>
+</resources>
