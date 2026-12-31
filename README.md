@@ -88,7 +88,7 @@ Options:
 2. Or install from a computer with ADB, which Advanced Protection allows:
 
    ```bash
-   adb install sonoscast-1.11.apk
+   adb install sonoscast-1.12.apk
    ```
 
 ## If the sound keeps dropping
@@ -124,6 +124,11 @@ Options:
   routing session, and the app version is shown at the bottom of the main
   screen. See "Volume buttons in every app" above for the one-time phone
   setup.
+- Version 1.12: in-app update check. The app checks GitHub Releases once
+  a day when it starts; tap the version at the bottom of the main screen
+  to check right away. When a newer version exists, an update card with a
+  Download button appears (the APK downloads in your browser; install it
+  over the current version).
 
 ## Feedback and support
 

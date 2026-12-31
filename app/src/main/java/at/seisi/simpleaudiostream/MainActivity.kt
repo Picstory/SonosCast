@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +30,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -184,6 +186,33 @@ private fun MainScreen(accessibilityEnabled: Boolean) {
     var scanning by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var batteryRestricted by remember { mutableStateOf(!isIgnoringBatteryOptimizations(context)) }
+    var updateRelease by remember { mutableStateOf<UpdateCheck.Release?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+
+    // Automatic check at most once a day, silent on failure; tapping the
+    // version footer checks immediately and reports the outcome.
+    fun checkForUpdate(manual: Boolean) {
+        if (checkingUpdate) return
+        if (!manual && System.currentTimeMillis() - prefs.lastUpdateCheck < 24 * 60 * 60 * 1000L) return
+        checkingUpdate = true
+        if (manual) Toast.makeText(context, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            when (val result = UpdateCheck.check(appVersionName(context))) {
+                is UpdateCheck.Result.UpdateAvailable -> {
+                    prefs.lastUpdateCheck = System.currentTimeMillis()
+                    updateRelease = result.release
+                }
+                UpdateCheck.Result.UpToDate -> {
+                    prefs.lastUpdateCheck = System.currentTimeMillis()
+                    updateRelease = null
+                    if (manual) Toast.makeText(context, R.string.update_latest, Toast.LENGTH_SHORT).show()
+                }
+                UpdateCheck.Result.Failed ->
+                    if (manual) Toast.makeText(context, R.string.update_failed, Toast.LENGTH_SHORT).show()
+            }
+            checkingUpdate = false
+        }
+    }
 
     fun select(renderer: Renderer) {
         prefs.renderer = renderer
@@ -214,7 +243,10 @@ private fun MainScreen(accessibilityEnabled: Boolean) {
         }
     }
 
-    LaunchedEffect(Unit) { scan() }
+    LaunchedEffect(Unit) {
+        scan()
+        checkForUpdate(manual = false)
+    }
 
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surface, contentColor = colors.onSurface, modifier = Modifier.fillMaxSize()) {
@@ -310,6 +342,26 @@ private fun MainScreen(accessibilityEnabled: Boolean) {
                 }
             }
 
+            updateRelease?.let { release ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.primaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
+                        Text(
+                            stringResource(R.string.update_available, release.version),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl)))
+                        }) { Text(stringResource(R.string.update_download)) }
+                    }
+                }
+            }
+
             if (batteryRestricted) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -356,7 +408,10 @@ private fun MainScreen(accessibilityEnabled: Boolean) {
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { checkForUpdate(manual = true) }
+                    .padding(bottom = 12.dp, top = 4.dp),
             )
         }
     }

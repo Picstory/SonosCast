@@ -34,7 +34,13 @@ class Prefs(context: Context) {
             }
         }
 
+    /** When the update check last succeeded, epoch millis; 0 if never. */
+    var lastUpdateCheck: Long
+        get() = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        set(value) = prefs.edit { putLong(KEY_LAST_UPDATE_CHECK, value) }
+
     private companion object {
+        const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         const val KEY_UDN = "renderer_udn"
         const val KEY_NAME = "renderer_name"
         const val KEY_MODEL = "renderer_model"

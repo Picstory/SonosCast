@@ -34,6 +34,11 @@
     <string name="accessibility_hint">Let the volume buttons control the speaker in every app, including while music is playing in another app.</string>
     <string name="accessibility_enable">Enable</string>
     <string name="version_footer">SonosCast %1$s</string>
+    <string name="update_available">Update available: SonosCast %1$s</string>
+    <string name="update_download">Download</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_latest">You’re on the latest version</string>
+    <string name="update_failed">Couldn’t check for updates</string>
 
     <string name="share_log">Share log</string>
     <string name="log_subject">SonosCast log</string>
