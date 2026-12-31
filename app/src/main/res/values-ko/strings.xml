@@ -11,6 +11,7 @@
     <string name="notification_connecting">%1$s에 연결 중…</string>
     <string name="notification_casting">%1$s로 송출 중</string>
     <string name="notification_reconnecting">%1$s에 다시 연결 중…</string>
+    <string name="notification_text">폰 소리가 이 스피커에서 재생 중입니다</string>
     <string name="action_stop">중지</string>
     <string name="action_volume_down">볼륨 −</string>
     <string name="action_volume_up">볼륨 +</string>

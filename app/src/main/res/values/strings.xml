@@ -11,6 +11,7 @@
     <string name="notification_connecting">Connecting to %1$s…</string>
     <string name="notification_casting">Casting to %1$s</string>
     <string name="notification_reconnecting">Reconnecting to %1$s…</string>
+    <string name="notification_text">Phone audio is playing on this speaker</string>
     <string name="action_stop">Stop</string>
     <string name="action_volume_down">Vol −</string>
     <string name="action_volume_up">Vol +</string>

@@ -17,8 +17,8 @@ android {
         applicationId = "app.speakercast.ko"
         minSdk = 29
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "14").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "1.12"
+        versionCode = (System.getenv("VERSION_CODE") ?: "16").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "1.14"
     }
 
     signingConfigs {

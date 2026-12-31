@@ -73,6 +73,33 @@ in SonosCast or its notification.
 - Audio is streamed as lossless WAV PCM at 48 kHz. Nothing leaves your local
   network: no external servers, no ads, no tracking.
 
+## Notifications look hidden while casting (Android 15+)
+
+On Android 15 and newer, while SonosCast is casting, other apps'
+notifications in the notification shade show only their title — the body
+text is hidden and the **Clear** button disappears. This is not an app bug:
+it is Android's screen-share protection, which hides notification contents
+while a screen capture/sharing session is active (to keep one-time codes
+from leaking). Capturing other apps' audio requires the screen-capture
+permission, so Android treats casting as screen sharing even though
+SonosCast never captures the screen. Everything returns to normal when you
+stop casting.
+
+SonosCast's own notification is marked public, so its text and
+Vol −/Vol +/Stop buttons stay visible while casting.
+
+If you want notification contents to stay visible while casting, you can
+turn the protection off in Developer options:
+
+1. Enable Developer options: **Settings → About phone → Software
+   information**, then tap **Build number** seven times.
+2. In **Settings → Developer options**, turn on
+   **Disable screen share protections**.
+
+Trade-off: this also disables the protection during real screen sharing, so
+notification contents (including one-time codes) would be visible to anyone
+watching your shared screen.
+
 ## If installation is blocked (Advanced Protection)
 
 If any Google account on the phone is enrolled in Google's Advanced
@@ -88,7 +115,7 @@ Options:
 2. Or install from a computer with ADB, which Advanced Protection allows:
 
    ```bash
-   adb install sonoscast-1.12.apk
+   adb install sonoscast-1.14.apk
    ```
 
 ## If the sound keeps dropping
@@ -129,6 +156,12 @@ Options:
   to check right away. When a newer version exists, an update card with a
   Download button appears (the APK downloads in your browser; install it
   over the current version).
+- Version 1.14: notification fixes. Removed a once-a-second media-session
+  toggle loop, marked SonosCast's own notification public with body text so
+  it stays readable while casting, and stopped re-posting the notification
+  when nothing changed. Note that on Android 15+ the system still hides
+  other apps' notification contents while casting — see "Notifications look
+  hidden while casting" above.
 
 ## Feedback and support
 

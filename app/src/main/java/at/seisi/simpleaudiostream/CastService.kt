@@ -78,27 +78,9 @@ class CastService : Service() {
     private val wifiLocks = mutableListOf<WifiManager.WifiLock>()
     private var savedPhoneVolume: Int? = null
     private var speaker = ""
+    private var lastNotificationTitle: String? = null
     private var streamCounter = 0
     private var streamToken = ""
-
-    /**
-     * Android sends volume keys to the most recently started media session, so YouTube Music
-     * reclaims them whenever it starts playing or skips a track. Re-assert ours periodically.
-     */
-    private val reclaimVolumeKeys = object : Runnable {
-        override fun run() {
-            mediaSession?.let {
-                // Toggle active + state so the system re-ranks our session
-                // above the foreground app's (e.g. Brave/YouTube Music),
-                // which otherwise keeps the volume keys for itself.
-                it.isActive = false
-                it.isActive = true
-                it.setPlaybackState(playbackState(PlaybackStateCompat.STATE_PAUSED))
-                it.setPlaybackState(playbackState(PlaybackStateCompat.STATE_PLAYING))
-            }
-            mainHandler.postDelayed(this, RECLAIM_VOLUME_KEYS_MS)
-        }
-    }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         // Fired when the user revokes capture, e.g. from the status bar chip.
@@ -136,8 +118,9 @@ class CastService : Service() {
         val renderer = Prefs(this).renderer
         speaker = renderer?.name.orEmpty()
         // Must be called promptly after startForegroundService(), even if we bail out below.
+        lastNotificationTitle = getString(R.string.notification_connecting, speaker)
         ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(getString(R.string.notification_connecting, speaker)),
+            this, NOTIFICATION_ID, notification(lastNotificationTitle!!),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
         val data = IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
@@ -294,7 +277,6 @@ class CastService : Service() {
         if (volume != null) {
             startSilentTrack()
             setupMediaSession(volume)
-            mainHandler.postDelayed(reclaimVolumeKeys, RECLAIM_VOLUME_KEYS_MS)
         }
     }
 
@@ -314,7 +296,17 @@ class CastService : Service() {
             .setState(state, 0, 1f)
             .build()
 
-    /** A remote-playback media session routes the phone's volume keys to the speaker. */
+    /**
+     * A remote-playback media session routes the phone's volume keys to the
+     * speaker where Android allows it (home/lock screen, system panel). In a
+     * foreground playing app the accessibility service handles the keys.
+     *
+     * The session is set up once and left alone. An earlier version toggled
+     * isActive and PLAYING/PAUSED every second to out-rank the foreground
+     * app's session; that made SystemUI rebuild the media controls every
+     * second, which broke the notification shade (contents unreadable,
+     * Clear all button gone) on the user's Galaxy.
+     */
     private fun setupMediaSession(volume: Int) {
         val provider = object : VolumeProviderCompat(VOLUME_CONTROL_ABSOLUTE, 100, volume) {
             override fun onSetVolumeTo(volume: Int) = setVolume(volume)
@@ -409,7 +401,6 @@ class CastService : Service() {
             it.stop()
         }
         projection = null
-        mainHandler.removeCallbacks(reclaimVolumeKeys)
         silentTrack?.let { runCatching { it.stop() }; it.release() }
         silentTrack = null
         mediaSession?.release()
@@ -427,6 +418,7 @@ class CastService : Service() {
         restorePhoneVolume()
         releaseLocks()
         CastState.volume.value = null
+        lastNotificationTitle = null
         setStatus(CastState.Status.Idle)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -500,8 +492,16 @@ class CastService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_cast_audio)
             .setContentTitle(title)
+            .setContentText(getString(R.string.notification_text))
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            // Android 15+ hides notification content while a MediaProjection
+            // session is active (screenshare protection). Our own status
+            // notification contains nothing sensitive, so mark it public to
+            // keep it readable. Other apps' notifications are still redacted
+            // by the system; that cannot be changed from here.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -513,6 +513,12 @@ class CastService : Service() {
 
     private fun updateNotification(title: String) {
         if (projection == null) return
+        // Only re-post when the content actually changed. The watchdog can
+        // request the same title every 5 s during a reconnect loop, and
+        // re-posting identical notifications makes SystemUI rebuild the
+        // shade entry for nothing.
+        if (title == lastNotificationTitle) return
+        lastNotificationTitle = title
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title))
     }
 
@@ -528,7 +534,6 @@ class CastService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val VOLUME_STEP = 2
         private const val WATCHDOG_INTERVAL_MS = 5_000L
-        private const val RECLAIM_VOLUME_KEYS_MS = 1_000L
 
 
         private const val ACTION_START = "at.seisi.simpleaudiostream.START"
