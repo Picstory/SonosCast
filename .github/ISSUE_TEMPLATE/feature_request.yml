@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Open-ended discussion is also welcome in
+        [Discussions](https://github.com/Picstory/SonosCast/discussions).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like SonosCast to do?
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. Galaxy S24 FE
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: e.g. Android 15 (One UI 7)
+  - type: input
+    id: app-version
+    attributes:
+      label: SonosCast version
+      description: Shown at the bottom of the app's main screen.
+      placeholder: e.g. 1.11
+  - type: input
+    id: speaker
+    attributes:
+      label: Speaker model
+      placeholder: e.g. Sonos One

@@ -2,6 +2,7 @@ package at.seisi.simpleaudiostream
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -94,11 +95,21 @@ class MainActivity : ComponentActivity() {
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
+    // Refreshed in onResume so returning from Accessibility settings
+    // updates the hint card without restarting the app.
+    private val accessibilityEnabled = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestMissingPermissions()
-        setContent { AppTheme { MainScreen() } }
+        accessibilityEnabled.value = isVolumeKeyServiceEnabled(this)
+        setContent { AppTheme { MainScreen(accessibilityEnabled.value) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        accessibilityEnabled.value = isVolumeKeyServiceEnabled(this)
     }
 
     private fun requestMissingPermissions() {
@@ -160,7 +171,7 @@ private fun AppTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MainScreen() {
+private fun MainScreen(accessibilityEnabled: Boolean) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val scope = rememberCoroutineScope()
@@ -319,6 +330,34 @@ private fun MainScreen() {
                     }
                 }
             }
+
+            if (!accessibilityEnabled) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
+                        Text(
+                            stringResource(R.string.accessibility_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }) { Text(stringResource(R.string.accessibility_enable)) }
+                    }
+                }
+            }
+
+            Text(
+                stringResource(R.string.version_footer, appVersionName(context)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            )
         }
     }
     }
@@ -495,4 +534,19 @@ private fun requestIgnoreBatteryOptimizations(context: Context) {
     context.startActivity(
         Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
     )
+}
+
+private fun appVersionName(context: Context): String =
+    runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull() ?: ""
+
+/** Whether the user has switched on our volume-key accessibility service. */
+private fun isVolumeKeyServiceEnabled(context: Context): Boolean {
+    val enabled = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+    ) ?: return false
+    val ours = ComponentName(context, VolumeKeyAccessibilityService::class.java)
+    return enabled.split(':').any { ComponentName.unflattenFromString(it) == ours }
 }

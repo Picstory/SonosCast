@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For questions or general feedback, please use
+        [Discussions](https://github.com/Picstory/SonosCast/discussions) instead.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model
+      placeholder: e.g. Galaxy S24 FE
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: e.g. Android 15 (One UI 7)
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: SonosCast version
+      description: Shown at the bottom of the app's main screen.
+      placeholder: e.g. 1.11
+    validations:
+      required: true
+  - type: input
+    id: speaker
+    attributes:
+      label: Speaker model
+      placeholder: e.g. Sonos One
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+  - type: dropdown
+    id: accessibility
+    attributes:
+      label: Is the "SonosCast volume keys" accessibility service enabled?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"

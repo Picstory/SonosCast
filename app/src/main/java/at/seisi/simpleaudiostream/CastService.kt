@@ -17,6 +17,7 @@ import android.media.AudioTrack
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -171,6 +172,11 @@ class CastService : Service() {
         }
         acquireLocks()
         mutePhone()
+        // Bind the MediaRoute2 provider so a routing session can be
+        // published once casting (needed for volume keys on Android 13+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            RouteSessionClient.register(this)
+        }
         session = scope.launch { runSession(renderer, srv) }
     }
 
@@ -278,6 +284,13 @@ class CastService : Service() {
         setStatus(CastState.Status.Casting(speaker))
         updateNotification(getString(R.string.notification_casting, speaker))
         CastState.volume.value = volume
+        SonosRouteState.casting = true
+        SonosRouteState.speakerName = speaker
+        SonosRouteState.volume = volume ?: 0
+        SonosRouteState.onVolumeChanged = { v -> mainHandler.post { setVolume(v) } }
+        SonosRouteState.volumeKnown = volume != null
+        SonosRouteState.onVolumeDelta = { delta -> mainHandler.post { changeVolume(delta) } }
+        SonosRouteState.publisher?.invoke()
         if (volume != null) {
             startSilentTrack()
             setupMediaSession(volume)
@@ -329,10 +342,10 @@ class CastService : Service() {
     }
 
     /**
-     * A silent looping AudioTrack makes this app an active audio player, so
-     * Android routes hardware volume keys to our remote media session even
-     * while another app (Brave) is in the foreground. Without actual audio
-     * output the session loses the keys to the foreground app.
+     * A silent looping AudioTrack makes this app an active audio player, which
+     * helps the remote media session stay the volume-key target. The routing
+     * session from SonosRouteProviderService is what qualifies the session to
+     * receive the keys at all on Android 13+.
      */
     private fun startSilentTrack() {
         if (silentTrack != null) return
@@ -369,6 +382,10 @@ class CastService : Service() {
         CastState.volume.value = v
         volumeProvider?.currentVolume = v
         volumeTarget.value = v
+        if (SonosRouteState.casting && SonosRouteState.volume != v) {
+            SonosRouteState.volume = v
+            SonosRouteState.publisher?.invoke()
+        }
     }
 
     private fun changeVolume(delta: Int) {
@@ -399,6 +416,14 @@ class CastService : Service() {
         mediaSession = null
         volumeProvider = null
         volumeTarget.value = null
+        SonosRouteState.casting = false
+        SonosRouteState.volumeKnown = false
+        SonosRouteState.onVolumeChanged = null
+        SonosRouteState.onVolumeDelta = null
+        SonosRouteState.publisher?.invoke()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            RouteSessionClient.unregister(this)
+        }
         restorePhoneVolume()
         releaseLocks()
         CastState.volume.value = null
@@ -420,8 +445,8 @@ class CastService : Service() {
     }
 
     /**
-     * The speaker plays the audio, so start with the phone silent. Capture is unaffected by the phone's
-     * volume, and the user may turn the phone up again at any time.
+     * The speaker plays the audio, so start with the phone silent. Capture is
+     * unaffected by the phone's volume.
      */
     private fun mutePhone() {
         val audio = getSystemService(AudioManager::class.java)

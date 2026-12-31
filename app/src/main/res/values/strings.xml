@@ -29,6 +29,12 @@
     <string name="battery_hint">Let SonosCast run in the background for uninterrupted casting.</string>
     <string name="allow">Allow</string>
 
+    <string name="accessibility_label">SonosCast volume keys</string>
+    <string name="accessibility_description">While casting, the volume buttons adjust the speaker volume in every app. Reads no screen content.</string>
+    <string name="accessibility_hint">Let the volume buttons control the speaker in every app, including while music is playing in another app.</string>
+    <string name="accessibility_enable">Enable</string>
+    <string name="version_footer">SonosCast %1$s</string>
+
     <string name="share_log">Share log</string>
     <string name="log_subject">SonosCast log</string>
 
