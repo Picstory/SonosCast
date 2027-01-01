@@ -85,16 +85,21 @@ class SonosRouteProviderService : MediaRoute2ProviderService() {
         lastPublishedName = name
     }
 
-    private fun routeInfo(name: String, volume: Int): MediaRoute2Info =
-        MediaRoute2Info.Builder(ROUTE_ID, name)
+    private fun routeInfo(name: String, volume: Int): MediaRoute2Info {
+        val builder = MediaRoute2Info.Builder(ROUTE_ID, name)
             .addFeature(MediaRoute2Info.FEATURE_LIVE_AUDIO)
-            .setType(MediaRoute2Info.TYPE_REMOTE_SPEAKER)
             .setConnectionState(MediaRoute2Info.CONNECTION_STATE_CONNECTED)
             .setClientPackageName(packageName)
             .setVolumeHandling(MediaRoute2Info.PLAYBACK_VOLUME_VARIABLE)
             .setVolumeMax(VOLUME_MAX)
             .setVolume(volume)
-            .build()
+        // Builder.setType / TYPE_REMOTE_SPEAKER exist only on API 34+;
+        // older versions publish the route without a type.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            builder.setType(MediaRoute2Info.TYPE_REMOTE_SPEAKER)
+        }
+        return builder.build()
+    }
 
     private fun sessionInfo(name: String, volume: Int): RoutingSessionInfo =
         RoutingSessionInfo.Builder(SESSION_ID, packageName)
