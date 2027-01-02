@@ -115,7 +115,7 @@ Options:
 2. Or install from a computer with ADB, which Advanced Protection allows:
 
    ```bash
-   adb install sonoscast-1.14.apk
+   adb install sonoscast-1.16.apk
    ```
 
 ## If the sound keeps dropping
@@ -162,6 +162,12 @@ Options:
   when nothing changed. Note that on Android 15+ the system still hides
   other apps' notification contents while casting — see "Notifications look
   hidden while casting" above.
+- Version 1.16: the volume overlay now updates on the lock screen too.
+  Previously the percentage shown at the top stayed frozen while the
+  phone was locked and only caught up after unlocking, even though the
+  speaker volume itself changed. The overlay is redrawn on every key
+  press, and while locked the casting notification also mirrors the
+  current volume.
 
 ## Feedback and support
 

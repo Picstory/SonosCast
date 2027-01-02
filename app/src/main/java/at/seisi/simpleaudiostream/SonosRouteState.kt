@@ -26,6 +26,15 @@ object SonosRouteState {
      */
     @Volatile var onVolumeDelta: ((Int) -> Unit)? = null
 
+    /**
+     * Called by VolumeKeyAccessibilityService while the keyguard is locked
+     * with the volume being shown, and with null when the overlay hides.
+     * The accessibility overlay's contents are not redrawn above the
+     * keyguard on some devices, so CastService mirrors the value into its
+     * public notification, which the lock screen does show.
+     */
+    @Volatile var onVolumeShown: ((Int?) -> Unit)? = null
+
     /** Set by the provider service while bound; null on API 29 / not bound yet. */
     @Volatile var publisher: (() -> Unit)? = null
 }

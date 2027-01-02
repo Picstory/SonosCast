@@ -79,6 +79,7 @@ class CastService : Service() {
     private var savedPhoneVolume: Int? = null
     private var speaker = ""
     private var lastNotificationTitle: String? = null
+    private var lastNotificationText: String? = null
     private var streamCounter = 0
     private var streamToken = ""
 
@@ -273,6 +274,20 @@ class CastService : Service() {
         SonosRouteState.onVolumeChanged = { v -> mainHandler.post { setVolume(v) } }
         SonosRouteState.volumeKnown = volume != null
         SonosRouteState.onVolumeDelta = { delta -> mainHandler.post { changeVolume(delta) } }
+        // Lock-screen fallback for the volume pill (see SonosRouteState):
+        // mirror the shown volume into this public notification, restore
+        // the plain text when the pill hides.
+        SonosRouteState.onVolumeShown = { shown ->
+            mainHandler.post {
+                val title = lastNotificationTitle ?: return@post
+                val text = if (shown != null) {
+                    getString(R.string.notification_text_volume, shown)
+                } else {
+                    getString(R.string.notification_text)
+                }
+                updateNotification(title, text)
+            }
+        }
         SonosRouteState.publisher?.invoke()
         if (volume != null) {
             startSilentTrack()
@@ -411,6 +426,7 @@ class CastService : Service() {
         SonosRouteState.volumeKnown = false
         SonosRouteState.onVolumeChanged = null
         SonosRouteState.onVolumeDelta = null
+        SonosRouteState.onVolumeShown = null
         SonosRouteState.publisher?.invoke()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             RouteSessionClient.unregister(this)
@@ -419,6 +435,7 @@ class CastService : Service() {
         releaseLocks()
         CastState.volume.value = null
         lastNotificationTitle = null
+        lastNotificationText = null
         setStatus(CastState.Status.Idle)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -481,7 +498,10 @@ class CastService : Service() {
         wifiLocks.clear()
     }
 
-    private fun notification(title: String): Notification {
+    private fun notification(
+        title: String,
+        text: String = getString(R.string.notification_text),
+    ): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
@@ -492,7 +512,7 @@ class CastService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_cast_audio)
             .setContentTitle(title)
-            .setContentText(getString(R.string.notification_text))
+            .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -511,15 +531,20 @@ class CastService : Service() {
             .build()
     }
 
-    private fun updateNotification(title: String) {
+    private fun updateNotification(
+        title: String,
+        text: String = getString(R.string.notification_text),
+    ) {
         if (projection == null) return
         // Only re-post when the content actually changed. The watchdog can
         // request the same title every 5 s during a reconnect loop, and
         // re-posting identical notifications makes SystemUI rebuild the
         // shade entry for nothing.
-        if (title == lastNotificationTitle) return
+        if (title == lastNotificationTitle && text == lastNotificationText) return
         lastNotificationTitle = title
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title))
+        lastNotificationText = text
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, notification(title, text))
     }
 
     private fun serviceAction(action: String): PendingIntent =

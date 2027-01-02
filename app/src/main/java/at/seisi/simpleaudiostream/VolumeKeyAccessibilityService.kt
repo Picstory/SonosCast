@@ -1,6 +1,7 @@
 package at.seisi.simpleaudiostream
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -36,8 +37,18 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var overlayView: View? = null
-    private var overlayLabel: TextView? = null
-    private var overlayBar: ProgressBar? = null
+    private var mirroredToNotification = false
+
+    /**
+     * Volume currently shown by the overlay, accumulated locally per key
+     * press. Deriving the display from SonosRouteState.volume on every
+     * press is unreliable on the lock screen: the shared state is updated
+     * via a main-handler post in CastService, and while the keyguard is up
+     * that update can lag behind the key presses, so the pill kept showing
+     * the same value until unlock. Reset when the overlay hides so the
+     * next press starts from the then-current speaker volume again.
+     */
+    private var displayedVolume: Int? = null
     private val hideOverlay = Runnable { removeOverlay() }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -53,9 +64,11 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
         // consume ACTION_UP as well so the phone volume never moves.
         if (event.action == KeyEvent.ACTION_DOWN) {
             AppLog.i(TAG, "Volume key intercepted, delta $delta")
-            // onDelta is posted to CastService's main handler, so the new
-            // volume is not in SonosRouteState yet; compute it for display.
-            val newVolume = (SonosRouteState.volume + delta).coerceIn(0, 100)
+            // Accumulate from the last displayed value (see displayedVolume);
+            // SonosRouteState only seeds the first press of a burst.
+            val base = displayedVolume ?: SonosRouteState.volume
+            val newVolume = (base + delta).coerceIn(0, 100)
+            displayedVolume = newVolume
             onDelta(delta)
             showVolumeOverlay(newVolume)
         }
@@ -71,55 +84,74 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
      */
     private fun showVolumeOverlay(volume: Int) {
         runCatching {
-            val label = overlayLabel
-            val bar = overlayBar
-            if (overlayView == null || label == null || bar == null) {
-                val newLabel = TextView(this).apply {
-                    setTextColor(Color.WHITE)
-                    textSize = 14f
-                    gravity = Gravity.CENTER
-                }
-                val newBar = ProgressBar(
-                    this, null, android.R.attr.progressBarStyleHorizontal,
-                ).apply {
-                    max = 100
-                    progressTintList = ColorStateList.valueOf(Color.WHITE)
-                    progressBackgroundTintList =
-                        ColorStateList.valueOf(Color.argb(90, 255, 255, 255))
-                    layoutParams = LinearLayout.LayoutParams(dp(220), dp(4)).apply {
-                        topMargin = dp(6)
-                    }
-                }
-                val container = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(20), dp(10), dp(20), dp(12))
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(24).toFloat()
-                        setColor(Color.argb(220, 30, 30, 30))
-                    }
-                    addView(newLabel)
-                    addView(newBar)
-                }
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    PixelFormat.TRANSLUCENT,
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    y = dp(48)
-                }
-                getSystemService(WindowManager::class.java).addView(container, params)
-                overlayView = container
-                overlayLabel = newLabel
-                overlayBar = newBar
-            }
+            val wm = getSystemService(WindowManager::class.java)
+            // Fresh view instance on every press. Reusing the shown view
+            // (even removeView -> addView of the same instance, as in
+            // 1.15) left the pill frozen at its first value above the
+            // keyguard until unlock; a new surface has nothing stale
+            // to reuse.
+            overlayView?.let { runCatching { wm.removeView(it) } }
+            overlayView = null
+
             val name = SonosRouteState.speakerName.ifBlank { "Sonos" }
-            overlayLabel?.text = "$name  $volume%"
-            overlayBar?.progress = volume
+            val label = TextView(this).apply {
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                text = "$name  $volume%"
+            }
+            val bar = ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal,
+            ).apply {
+                max = 100
+                progress = volume
+                progressTintList = ColorStateList.valueOf(Color.WHITE)
+                progressBackgroundTintList =
+                    ColorStateList.valueOf(Color.argb(90, 255, 255, 255))
+                layoutParams = LinearLayout.LayoutParams(dp(220), dp(4)).apply {
+                    topMargin = dp(6)
+                }
+            }
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(20), dp(10), dp(20), dp(12))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(Color.argb(220, 30, 30, 30))
+                }
+                addView(label)
+                addView(bar)
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    // Deprecated for activities, but still honored as a
+                    // window flag: ask to be drawn above the keyguard.
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = dp(48)
+            }
+            wm.addView(container, params)
+            overlayView = container
+
+            // Belt and braces for the lock screen: if the overlay still
+            // is not redrawn above the keyguard, the public casting
+            // notification (which the lock screen does render) mirrors
+            // the value. Only while locked; unlocked behavior unchanged.
+            val locked = getSystemService(KeyguardManager::class.java)
+                ?.isKeyguardLocked == true
+            if (locked) {
+                mirroredToNotification = true
+                SonosRouteState.onVolumeShown?.invoke(volume)
+            }
+
             mainHandler.removeCallbacks(hideOverlay)
             mainHandler.postDelayed(hideOverlay, OVERLAY_TIMEOUT_MS)
         }.onFailure { AppLog.w(TAG, "Volume overlay failed: ${it.message}") }
@@ -131,8 +163,11 @@ class VolumeKeyAccessibilityService : AccessibilityService() {
             runCatching { getSystemService(WindowManager::class.java).removeView(view) }
         }
         overlayView = null
-        overlayLabel = null
-        overlayBar = null
+        displayedVolume = null
+        if (mirroredToNotification) {
+            mirroredToNotification = false
+            SonosRouteState.onVolumeShown?.invoke(null)
+        }
     }
 
     private fun dp(value: Int): Int =
